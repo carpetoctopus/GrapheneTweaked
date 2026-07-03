@@ -1,0 +1,26 @@
+diff -U10 --unified --recursive --new-file --ignore-space-change original/build/target/product/base_system.mk modified/build/target/product/base_system.mk
+--- original/build/target/product/base_system.mk	2026-07-02 17:01:55.936242344 +0200
++++ modified/build/target/product/base_system.mk	2026-07-02 17:04:14.776293822 +0200
+@@ -518,20 +518,22 @@
+ 
+ PRODUCT_PACKAGES += etc_hosts
+ 
+ PRODUCT_PACKAGES += init.zygote32.rc
+ 
+ PRODUCT_SYSTEM_PROPERTIES += debug.atrace.tags.enableflags=0
+ PRODUCT_SYSTEM_PROPERTIES += persist.traced.enable=1
+ PRODUCT_SYSTEM_PROPERTIES += ro.surface_flinger.game_default_frame_rate_override=60
+ PRODUCT_SYSTEM_PROPERTIES += setupwizard.theme=glif_v4_light
+ 
++PRODUCT_SYSTEM_PROPERTIES += persist.sys.allow_weakening_system_app_sepolicy=1
++
+ # When the flag RELEASE_ADBD_OPEN_VSOCK_PORT is enabled, open adbd on vsock port 8382 as default.
+ ifneq ($(RELEASE_ADBD_OPEN_VSOCK_PORT),)
+ PRODUCT_SYSTEM_PROPERTIES += service.adb.listen_addrs?=vsock:8382
+ endif
+ 
+ # Include kernel configs.
+ PRODUCT_PACKAGES += \
+     approved-ogki-builds.xml \
+     kernel-lifetimes.xml
+ 

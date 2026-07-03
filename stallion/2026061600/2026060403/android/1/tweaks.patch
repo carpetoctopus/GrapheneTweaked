@@ -1,0 +1,537 @@
+diff -U10 --unified --recursive --new-file --ignore-space-change original/frameworks/base/core/java/android/view/IWindowManager.aidl modified/frameworks/base/core/java/android/view/IWindowManager.aidl
+--- original/frameworks/base/core/java/android/view/IWindowManager.aidl	2026-06-25 15:26:07.491466452 +0200
++++ modified/frameworks/base/core/java/android/view/IWindowManager.aidl	2026-06-25 15:31:21.685666126 +0200
+@@ -1194,11 +1194,40 @@
+      * Request the application launch keyboard shortcuts the system has defined.
+      *
+      * @param deviceId The id of the {@link InputDevice} that will handle the shortcut.
+      */
+     KeyboardShortcutGroup getApplicationLaunchKeyboardShortcuts(int deviceId);
+ 
+     /**
+      * Returns whether the display with {@code displayId} ignores orientation request.
+      */
+     boolean getIgnoreOrientationRequest(int displayId);
++    
++    /**
++     * Force hide system bars (status + navigation) system-wide.
++     * Uses BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE so user can swipe to reveal.
++     * @hide
++     */
++    @UnsupportedAppUsage
++    void hideSystemBars();
++    
++    /**
++     * Force hide navigation bars and show status bars system-wide.
++     * @hide
++     */
++    @UnsupportedAppUsage
++    void showStatusHideNavBars();
++    
++    /**
++     * Release system bars from forced show/hide state.
++     * @hide
++     */
++    @UnsupportedAppUsage
++    void releaseSystemBars();
++    
++     /**
++      * Returns 0 for not forced, 1 for forced hide system bars, 2 for forced hide navbar and show status bar.
++      * @hide
++      */
++    @UnsupportedAppUsage
++    int getStateSystemBars();
+ }
+diff -U10 --unified --recursive --new-file --ignore-space-change original/frameworks/base/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl modified/frameworks/base/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl
+--- original/frameworks/base/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl	2026-06-25 15:25:01.141066005 +0200
++++ modified/frameworks/base/packages/SystemUI/shared/src/com/android/systemui/shared/recents/ISystemUiProxy.aidl	2026-06-25 15:31:15.706505038 +0200
+@@ -182,12 +182,19 @@
+     /**
+      * Sent after layout is performed for the "recents" button and it is visible on screen.
+      */
+     oneway void notifyRecentsButtonPositionChanged(in Rect position) = 59;
+ 
+     /**
+      * Notifies SystemUI of a KeyEvent of the specified type (e.g. KEYCODE_BACK, KEYCODE_HOME).
+      */
+     oneway void onKeyEvent(int keycode, int displayId) = 60;
+ 
+-    // Next id = 61
++    /**
++     * Show a dialog to control system bar visibility.
++     * @param show true to show the dialog, false to hide it
++     */
++    oneway void toggleSystemBarControlDialog(boolean show) = 61;
++    
++    // Next id = 62
++        
+ }
+diff -U10 --unified --recursive --new-file --ignore-space-change original/frameworks/base/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java modified/frameworks/base/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java
+--- original/frameworks/base/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java	2026-06-25 15:25:46.808609751 +0200
++++ modified/frameworks/base/packages/SystemUI/src/com/android/systemui/LauncherProxyService.java	2026-06-25 15:31:20.673638862 +0200
+@@ -73,20 +73,26 @@
+ import android.view.DisplayInfo;
+ import android.view.InputDevice;
+ import android.view.KeyCharacterMap;
+ import android.view.KeyEvent;
+ import android.view.MotionEvent;
+ import android.view.Surface;
+ import android.view.View;
+ import android.view.accessibility.AccessibilityManager;
+ import android.view.inputmethod.InputMethodManager;
+ 
++import android.view.IWindowManager;
++import android.view.WindowManagerGlobal;
++import android.app.AlertDialog;
++import android.content.DialogInterface;
++import android.view.WindowManager.LayoutParams;
++
+ import androidx.annotation.NonNull;
+ 
+ import com.android.app.displaylib.PerDisplayRepository;
+ import com.android.internal.annotations.VisibleForTesting;
+ import com.android.internal.app.AssistUtils;
+ import com.android.internal.app.IVoiceInteractionSessionListener;
+ import com.android.internal.logging.UiEventLogger;
+ import com.android.internal.util.ScreenshotHelper;
+ import com.android.internal.util.ScreenshotRequest;
+ import com.android.systemui.LauncherProxyService.LauncherProxyListener;
+@@ -208,20 +214,22 @@
+     // true after a 1000ms timeout by mDeferredBindAfterTimedOutCleanup.
+     private boolean mIsPrevServiceCleanedUp = true;
+ 
+     private boolean mIsSystemOrVisibleBgUser;
+     private int mCurrentBoundedUserId = -1;
+     private boolean mInputFocusTransferStarted;
+     private float mInputFocusTransferStartY;
+     private long mInputFocusTransferStartMillis;
+     private int mNavBarMode = NAV_BAR_MODE_3BUTTON;
+ 
++    @Nullable private AlertDialog mSystemBarDialog;
++
+     @VisibleForTesting
+     public ISystemUiProxy mSysUiProxy = new ISystemUiProxy.Stub() {
+         @Override
+         public void startScreenPinning(int taskId) {
+             verifyCallerAndClearCallingIdentityPostMain("startScreenPinning", () ->
+                     mScreenPinningRequest.showPrompt(taskId, false /* allowCancel */));
+         }
+ 
+         @Override
+         public void stopScreenPinning() {
+@@ -455,20 +463,62 @@
+                     notifyStartAssistant(bundle));
+         }
+ 
+         @Override
+         public void setAssistantOverridesRequested(int[] invocationTypes) {
+             verifyCallerAndClearCallingIdentityPostMain("setAssistantOverridesRequested", () ->
+                     notifyAssistantOverrideRequested(invocationTypes));
+         }
+ 
+         @Override
++        public void toggleSystemBarControlDialog(boolean show) {
++            verifyCallerAndClearCallingIdentityPostMain("toggleSystemBarControlDialog", () -> {
++                if (!show) {
++                    if (mSystemBarDialog != null && mSystemBarDialog.isShowing()) {
++                        mSystemBarDialog.dismiss();
++                    }
++                    return;
++                }
++                if (mSystemBarDialog != null && mSystemBarDialog.isShowing()) {
++                    return;
++                }
++                
++                try {
++                    final IWindowManager wm = WindowManagerGlobal.getWindowManagerService();
++                    String[] items = {"Default", "Immersive", "Status only"};
++                    int checkedItem = wm.getStateSystemBars();
++                    AlertDialog.Builder builder = new AlertDialog.Builder(mContext)
++                            .setTitle("System bars visibility")
++                            .setSingleChoiceItems(items, checkedItem, (dialog, which) -> {
++                                try {
++                                    if      (which == 0) wm.releaseSystemBars();
++                                    else if (which == 1) wm.hideSystemBars();
++                                    else                 wm.showStatusHideNavBars();
++                                    dialog.dismiss();
++                                }
++                                catch (RemoteException e) {
++                                    Log.e(TAG_OPS, "Failed to control system bars", e);
++                                }
++                            })
++                            .setOnDismissListener(dialog -> mSystemBarDialog = null)
++                            .setNegativeButton("Cancel", (dialog, which) -> {});
++                    mSystemBarDialog = builder.create();
++                    mSystemBarDialog.getWindow().setType(LayoutParams.TYPE_APPLICATION_OVERLAY);
++                    mSystemBarDialog.show();
++                }
++                catch (RemoteException e) {
++                    Log.e(TAG_OPS, "Failed to control system bars", e);
++                }
++            });
++        }
++        
++        @Override
+         public void notifyAccessibilityButtonClicked(int displayId) {
+             verifyCallerAndClearCallingIdentity("notifyAccessibilityButtonClicked", () ->
+                     AccessibilityManager.getInstance(mContext).notifyAccessibilityButtonClicked(
+                             displayId));
+         }
+ 
+         @Override
+         public void notifyAccessibilityButtonLongClicked() {
+             verifyCallerAndClearCallingIdentity("notifyAccessibilityButtonLongClicked", () ->
+                     AccessibilityManager.getInstance(mContext)
+diff -U10 --unified --recursive --new-file --ignore-space-change original/frameworks/base/services/core/java/com/android/server/wm/DisplayContent.java modified/frameworks/base/services/core/java/com/android/server/wm/DisplayContent.java
+--- original/frameworks/base/services/core/java/com/android/server/wm/DisplayContent.java	2026-06-25 15:27:12.306937380 +0200
++++ modified/frameworks/base/services/core/java/com/android/server/wm/DisplayContent.java	2026-06-25 15:31:24.875752068 +0200
+@@ -405,20 +405,21 @@
+     float mInitialPhysicalYDpi = 0.0f;
+     // The physical density of the display
+     int mInitialDisplayDensity = 0;
+ 
+     private Point mPhysicalDisplaySize;
+ 
+     DisplayCutout mInitialDisplayCutout;
+     private final RotationCache<DisplayCutout, WmDisplayCutout> mDisplayCutoutCache
+             = new RotationCache<>(this::calculateDisplayCutoutForRotationUncached);
+     boolean mIgnoreDisplayCutout;
++    boolean mForceHideCutout;
+ 
+     RoundedCorners mInitialRoundedCorners;
+     private final RotationCache<RoundedCorners, RoundedCorners> mRoundedCornerCache =
+             new RotationCache<>(this::calculateRoundedCornersForRotationUncached);
+ 
+     PrivacyIndicatorBounds mCurrentPrivacyIndicatorBounds = new PrivacyIndicatorBounds();
+     private final RotationCache<PrivacyIndicatorBounds, PrivacyIndicatorBounds>
+             mPrivacyIndicatorBoundsCache = new
+             RotationCache<>(this::calculatePrivacyIndicatorBoundsForRotationUncached);
+ 
+@@ -2400,20 +2401,23 @@
+                 mDisplayInfo);
+ 
+         if (mLastDisplayInfoOverride == null) {
+             mLastDisplayInfoOverride = new DisplayInfo();
+         }
+ 
+         mLastDisplayInfoOverride.copyFrom(mDisplayInfo);
+     }
+ 
+     DisplayCutout calculateDisplayCutoutForRotation(int rotation) {
++        if (mForceHideCutout) {
++            return DisplayCutout.NO_CUTOUT;
++        }
+         return mDisplayCutoutCache.getOrCompute(
+                 mIsSizeForced ? mBaseDisplayCutout : mInitialDisplayCutout, rotation)
+                         .getDisplayCutout();
+     }
+ 
+     static WmDisplayCutout calculateDisplayCutoutForRotationAndDisplaySizeUncached(
+             DisplayCutout cutout, int rotation, int displayWidth, int displayHeight) {
+         if (cutout == null || cutout == DisplayCutout.NO_CUTOUT) {
+             return WmDisplayCutout.NO_CUTOUT;
+         }
+@@ -3030,20 +3034,27 @@
+     }
+ 
+     boolean updateDisplayFrames(DisplayFrames displayFrames, int rotation, int w, int h) {
+         return displayFrames.update(rotation, w, h,
+                 calculateDisplayCutoutForRotation(rotation),
+                 calculateRoundedCornersForRotation(rotation),
+                 calculatePrivacyIndicatorBoundsForRotation(rotation),
+                 calculateDisplayShapeForRotation(rotation));
+     }
+ 
++    void updateForcedCutoutVisibility(boolean forceHide){
++        if (forceHide != mForceHideCutout){
++            mForceHideCutout = forceHide;
++            updateDisplayFrames(false /* notifyInsetsChange */);
++        }
++    }
++    
+     @Override
+     void onDisplayChanged(DisplayContent dc) {
+         super.onDisplayChanged(dc);
+         updateSystemGestureExclusionLimit();
+     }
+ 
+     void updateSystemGestureExclusionLimit() {
+         mSystemGestureExclusionLimit = mWmService.mConstants.mSystemGestureExclusionLimitDp
+                 * mDisplayMetrics.densityDpi / DENSITY_DEFAULT;
+         updateSystemGestureExclusion();
+diff -U10 --unified --recursive --new-file --ignore-space-change original/frameworks/base/services/core/java/com/android/server/wm/InsetsPolicy.java modified/frameworks/base/services/core/java/com/android/server/wm/InsetsPolicy.java
+--- original/frameworks/base/services/core/java/com/android/server/wm/InsetsPolicy.java	2026-06-25 15:26:54.203599998 +0200
++++ modified/frameworks/base/services/core/java/com/android/server/wm/InsetsPolicy.java	2026-06-25 15:31:23.817723565 +0200
+@@ -139,20 +139,28 @@
+      */
+     @InsetsType
+     private int mForciblyShowingTypes;
+ 
+     /**
+      * Types hidden permanently by the upstream caller.
+      */
+     @InsetsType
+     private int mForciblyHidingTypes;
+ 
++    /** Types that have been forced by user to hide (survives updateSystemBars overwrites). */
++    @InsetsType
++    private int mUserForcedHidingTypes;
++    
++    /** Types that have been forced by user to show (survives updateSystemBars overwrites). */
++    @InsetsType
++    private int mUserForcedShowingTypes;
++
+     private final boolean mHideNavBarForKeyboard;
+ 
+     InsetsPolicy(@NonNull InsetsStateController stateController,
+             @NonNull DisplayContent displayContent) {
+         mStateController = stateController;
+         mDisplayContent = displayContent;
+         mPolicy = displayContent.getDisplayPolicy();
+         final Resources r = mPolicy.getContext().getResources();
+         mHideNavBarForKeyboard = r.getBoolean(R.bool.config_hideNavBarForKeyboard);
+         mShowingTransientControlTarget = new ControlTarget(
+@@ -785,22 +793,23 @@
+                 // Force showing navigation bar as long as forceShowingNavigationBars returns true.
+                 (forceShowingNavigationBars(win)
+                         ? Type.navigationBars()
+                         : 0)
+                 | (hasDisplayOverride
+                         // Add types forcibly shown by the display if there is any.
+                         ? displayForciblyShowingTypes
+                         // Otherwise, fallback to the legacy policy.
+                         : showSystemBarsByLegacyPolicy
+                                 ? (Type.statusBars() | Type.navigationBars())
+-                                : 0);
+-        mForciblyHidingTypes = displayForciblyHidingTypes;
++                                : 0)
++                | mUserForcedShowingTypes;
++        mForciblyHidingTypes = displayForciblyHidingTypes | mUserForcedHidingTypes;
+ 
+         // The client app won't be able to control these types of system bars. Here makes the client
+         // forcibly consume these types to prevent the app content from getting obscured.
+         mStateController.setForcedConsumingTypes(
+                 mForciblyShowingTypes | (remoteInsetsControllerControlsSystemBars(win)
+                         ? (Type.statusBars() | Type.navigationBars())
+                         : 0));
+ 
+         updateBarControlTarget(win);
+     }
+@@ -854,20 +863,59 @@
+             return;
+         }
+ 
+         mDisplayContent.mWmService.mTaskSystemBarsListenerController
+                 .dispatchTransientSystemBarVisibilityChanged(
+                         taskId,
+                         areVisible,
+                         wereRevealedFromSwipeOnSystemBar);
+     }
+ 
++    /**
++     * Programmatically force hide system bars. Persists across updateSystemBars() calls.
++     */
++    void forceHideSystemBars(int bars) {
++        mUserForcedHidingTypes |= bars;
++        mUserForcedShowingTypes &= ~bars;
++        updateBarControlTarget(mFocusedWin);
++        // hide cutout when in 'immersive' mode
++        boolean hideCutout = (mUserForcedHidingTypes & WindowInsets.Type.systemBars()) == WindowInsets.Type.systemBars();
++        mDisplayContent.updateForcedCutoutVisibility(hideCutout);
++
++    }
++    int getForcedHidingSystemBars() {
++        return mUserForcedHidingTypes;
++    }
++    
++    /**
++     * Programmatically force show system bars. Persists across updateSystemBars() calls.
++     */
++    void forceShowSystemBars(int bars) {
++        mUserForcedHidingTypes &= ~bars;
++        mUserForcedShowingTypes |= bars;
++        updateBarControlTarget(mFocusedWin);
++        mDisplayContent.updateForcedCutoutVisibility(false);
++    }
++    int getForcedShowingSystemBars() {
++        return mUserForcedShowingTypes;
++    }
++    
++    /**
++     * Clear forced showing and hiding system bars
++     */
++    void clearForcedSystemBars() {
++        mUserForcedShowingTypes = 0;
++        mUserForcedHidingTypes = 0;
++        updateBarControlTarget(mFocusedWin);
++        mDisplayContent.updateForcedCutoutVisibility(false);
++    }
++    
+     void dump(@NonNull String prefix, @NonNull PrintWriter pw) {
+         pw.println(prefix + "InsetsPolicy");
+         prefix = prefix + "  ";
+         pw.println(prefix + "status: " + StatusBarManager.windowStateToString(mStatusBar.mState));
+         pw.println(prefix + "nav: " + StatusBarManager.windowStateToString(mNavBar.mState));
+         if (mShowingTransientTypes != 0) {
+             pw.println(prefix + "mShowingTransientTypes="
+                     + WindowInsets.Type.toString(mShowingTransientTypes));
+         }
+         if (mHidingTransientTypes != 0) {
+diff -U10 --unified --recursive --new-file --ignore-space-change original/frameworks/base/services/core/java/com/android/server/wm/WindowManagerService.java modified/frameworks/base/services/core/java/com/android/server/wm/WindowManagerService.java
+--- original/frameworks/base/services/core/java/com/android/server/wm/WindowManagerService.java	2026-06-25 15:26:35.353938199 +0200
++++ modified/frameworks/base/services/core/java/com/android/server/wm/WindowManagerService.java	2026-06-25 15:31:22.944700046 +0200
+@@ -10187,20 +10187,75 @@
+                 }
+                 final WindowToken winToken = dc.getWindowToken(token);
+                 dc.getInsetsPolicy().getInsetsForWindowMetrics(winToken, outInsetsState);
+             }
+         } finally {
+             Binder.restoreCallingIdentity(origId);
+         }
+     }
+ 
+     @Override
++    public void hideSystemBars() {
++        synchronized (mGlobalLock) {
++            final DisplayContent dc = mRoot.getDisplayContent(DEFAULT_DISPLAY);
++            if (dc != null) {
++                dc.getInsetsPolicy().forceHideSystemBars(WindowInsets.Type.systemBars());
++            }
++        }
++    }
++    
++    @Override
++    public void showStatusHideNavBars() {
++        synchronized (mGlobalLock) {
++            final DisplayContent dc = mRoot.getDisplayContent(DEFAULT_DISPLAY);
++            if (dc != null) {
++                dc.getInsetsPolicy().forceShowSystemBars(WindowInsets.Type.statusBars());
++                dc.getInsetsPolicy().forceHideSystemBars(WindowInsets.Type.navigationBars());
++            }
++        }
++    }
++    
++    @Override
++    public void releaseSystemBars() {
++        synchronized (mGlobalLock) {
++            final DisplayContent dc = mRoot.getDisplayContent(DEFAULT_DISPLAY);
++            if (dc != null) {
++                dc.getInsetsPolicy().clearForcedSystemBars();
++            }
++        }
++    }
++    
++    @Override
++    public int getStateSystemBars() {
++        synchronized (mGlobalLock) {
++            final DisplayContent dc = mRoot.getDisplayContent(DEFAULT_DISPLAY);
++            if (dc != null) {
++                InsetsPolicy insetsPolicy = dc.getInsetsPolicy();
++                int systemBars     = WindowInsets.Type.systemBars();
++                int navigationBars = WindowInsets.Type.navigationBars();
++                int statusBars     = WindowInsets.Type.statusBars();
++                int shownBars  = insetsPolicy.getForcedShowingSystemBars();
++                int hiddenBars = insetsPolicy.getForcedHidingSystemBars();
++                
++                if ((hiddenBars & systemBars) == systemBars){
++                    return 1;
++                }
++                if ((hiddenBars & navigationBars) == navigationBars && (shownBars & statusBars) == statusBars){
++                    return 2;
++                }
++                return 0;
++            }
++            return 0;
++        }
++    }
++    
++    @Override
+     public List<DisplayInfo> getPossibleDisplayInfo(int displayId) {
+         final int callingUid = Binder.getCallingUid();
+         final long origId = Binder.clearCallingIdentity();
+         try {
+             synchronized (mGlobalLock) {
+                 if (!mAtmService.isCallerRecents(callingUid)
+                         && (!multiCrop() || callingUid != SYSTEM_UID)) {
+                     Slog.e(TAG, "Unable to verify uid for getPossibleDisplayInfo"
+                             + " on uid " + callingUid);
+                     return new ArrayList<>();
+diff -U10 --unified --recursive --new-file --ignore-space-change original/packages/apps/Launcher3/quickstep/src/com/android/launcher3/taskbar/TaskbarNavButtonController.java modified/packages/apps/Launcher3/quickstep/src/com/android/launcher3/taskbar/TaskbarNavButtonController.java
+--- original/packages/apps/Launcher3/quickstep/src/com/android/launcher3/taskbar/TaskbarNavButtonController.java	2026-06-25 15:24:35.553184910 +0200
++++ modified/packages/apps/Launcher3/quickstep/src/com/android/launcher3/taskbar/TaskbarNavButtonController.java	2026-06-25 15:31:12.839427791 +0200
+@@ -385,42 +385,21 @@
+ 
+     private void notifyA11yClick(boolean longClick) {
+         if (longClick) {
+             mSystemUiProxy.notifyAccessibilityButtonLongClicked();
+         } else {
+             mSystemUiProxy.notifyAccessibilityButtonClicked(mDisplayId);
+         }
+     }
+ 
+     private void onLongPressHome(View view) {
+-        if (mControllers == null) {
+-            Log.w(TAG, "Contextual Search invocation failed: Controller not initialized");
+-            return;
+-        }
+-        if (mScreenPinned) {
+-            Log.w(TAG, "Contextual Search invocation failed: Screen pinned");
+-            return;
+-        }
+-        if (!mControllers.getSharedState().assistantLongPressEnabled) {
+-            Log.w(TAG, "Contextual Search invocation failed: LPH disabled");
+-            return;
+-        }
+-        // Attempt to start Contextual Search, otherwise fall back to SysUi's implementation.
+-        view.getBoundsOnScreen(mTempRect);
+-        ContextualSearchConfig config = new ContextualSearchConfig.Builder()
+-                .setSourceBounds(mTempRect).setDisplayId(mDisplayId).build();
+-        if (!mContextualSearchInvoker.tryStartAssistOverride(
+-                INVOCATION_TYPE_HOME_BUTTON_LONG_PRESS, config)) {
+-            Bundle args = new Bundle();
+-            args.putInt(INVOCATION_TYPE_KEY, INVOCATION_TYPE_HOME_BUTTON_LONG_PRESS);
+-            mSystemUiProxy.startAssistant(args);
+-        }
++        mSystemUiProxy.toggleSystemBarControlDialog(true);
+     }
+ 
+     private void showQuickSettings() {
+         mSystemUiProxy.toggleNotificationPanel();
+     }
+ 
+     private void showNotifications() {
+         mSystemUiProxy.toggleNotificationPanel();
+     }
+ 
+diff -U10 --unified --recursive --new-file --ignore-space-change original/packages/apps/Launcher3/quickstep/src/com/android/quickstep/SystemUiProxy.kt modified/packages/apps/Launcher3/quickstep/src/com/android/quickstep/SystemUiProxy.kt
+--- original/packages/apps/Launcher3/quickstep/src/com/android/quickstep/SystemUiProxy.kt	2026-06-25 15:25:24.655347806 +0200
++++ modified/packages/apps/Launcher3/quickstep/src/com/android/quickstep/SystemUiProxy.kt	2026-06-25 15:31:19.187598825 +0200
+@@ -1111,20 +1111,28 @@
+     }
+ 
+     fun unregisterRecentTasksListener(listener: IRecentTasksListener?) {
+         executeWithErrorLog({ "Failed call unregisterRecentTasksListener" }) {
+             recentTasks?.unregisterRecentTasksListener(listener)
+         }
+         recentTasksListener = null
+     }
+ 
+     //
++    // System bars visibility
++    //
++    fun toggleSystemBarControlDialog(show: Boolean) =
++        executeWithErrorLog({ "Failed call toggleSystemBarControlDialog" }) {
++            systemUiProxy?.toggleSystemBarControlDialog(show)
++        }
++    
++    //
+     // Back navigation transitions
+     //
+     /** Sets the launcher [android.window.IOnBackInvokedCallback] to shell */
+     fun setBackToLauncherCallback(
+         callback: IOnBackInvokedCallback?,
+         runner: IRemoteAnimationRunner?,
+     ) {
+         backToLauncherCallback = callback
+         backToLauncherRunner = runner
+         if (callback == null) return
