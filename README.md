@@ -1,14 +1,18 @@
+> **Disclaimer**: this project is not affiliated with GrapheneOS. 
+
 # GrapheneTweaked
-This repository contains a fork of GrapheneOS called 'GrapheneTweaked'. As the name implies, it adds some tweaks to the original OS. Prebuilt images are in the releases.
+This project is a fork of GrapheneOS called 'GrapheneTweaked'. As the name implies, it adds some tweaks to the original OS.
+The source code is available on [Github](https://github.com/carpetoctopus/GrapheneTweaked).
+The Github repo also contains pre-built images.
 
 ## Features implemented
 See the README.md files inside the tweaks folders for the detailed list. In short:
-- User toggleable system-wide immersive mode.
-- More flexible screen rotations.
+- User toggleable system-wide immersive mode
+- More flexible screen rotations
 - Better Xbox Wireless Controller support
 - Custom boot animation
-- More flexible SystemUpdater app.
-- User toggleable exploit protection for system apps.
+- More flexible SystemUpdater app
+- User toggleable exploit protection for system apps
 
 ## Features planned
 In no particular order:
@@ -18,6 +22,7 @@ In no particular order:
 - Wireless ADB without wifi connection
 - Aeroplane mode control of NFC
 - Userscript support in Vanadium
+- You tell me
 
 # Install from released image
 If downloading the image file manually, make sure to download the one corresponding to your device's codename, the desired GrapheneOS build number and the desired GrapheneTweaked build number.
@@ -61,6 +66,11 @@ The files are stored in subdirectories, arranged in the following folder hierarc
 1. _graphenetweaked-build-number_: build number of the GrapheneTweaked release.
 1. _build-type_: where the patches should be applied, either android (GrapheneOS build folder) or kernel (device-specific kernel build folder).
 1. _feature-number_: numbered folder containing the patches pertaining to a specific feature. Patches are applied in order.
+
+# Porting to other devices
+There is nothing device-specific to the tweaks provided in this project.
+I could port the project to other devices, however since I only have access to a Pixel 10a, I would need someone to test the generated image on their device.
+If anyone has a spare GrapheneOS compatible device and wants to test a port of GrapheneTweaked to their device, tell me and I will make a new port for you to try.
 
 # Credits
 - [GrapheneOS](https://grapheneos.org)
