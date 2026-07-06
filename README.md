@@ -12,10 +12,12 @@ See the README.md files inside the tweaks folders for the detailed list. In shor
 
 ## Features planned
 In no particular order:
+- Update to Android 17
 - Miracast support
 - VR desktop
 - Wireless ADB without wifi connection
 - Aeroplane mode control of NFC
+- Userscript support in Vanadium
 
 # Install from released image
 If downloading the image file manually, make sure to download the one corresponding to your device's codename, the desired GrapheneOS build number and the desired GrapheneTweaked build number.
