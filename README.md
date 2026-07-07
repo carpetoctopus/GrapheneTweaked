@@ -16,12 +16,12 @@ See the README.md files inside the tweaks folders for the detailed list. In shor
 
 ## Features planned
 In no particular order:
-- Update to Android 17
 - Miracast support
 - VR desktop
 - Wireless ADB without wifi connection
 - Aeroplane mode control of NFC
 - Userscript support in Vanadium
+- Extended reboot menu
 - You tell me
 
 # Install from released image
