@@ -1,0 +1,26 @@
+diff -U10 --unified --recursive --new-file --ignore-space-change original/build/target/product/base_system.mk modified/build/target/product/base_system.mk
+--- original/build/target/product/base_system.mk	2026-07-07 10:31:56.217377140 +0200
++++ modified/build/target/product/base_system.mk	2026-07-07 10:33:02.481073495 +0200
+@@ -561,20 +561,22 @@
+ PRODUCT_SYSTEM_PROPERTIES += persist.traced.enable=1
+ PRODUCT_SYSTEM_PROPERTIES += ro.surface_flinger.game_default_frame_rate_override=60
+ PRODUCT_SYSTEM_PROPERTIES += setupwizard.theme=glif_v4_light
+ PRODUCT_SYSTEM_PROPERTIES += persist.pcc.audit_mode.enabled=0
+ PRODUCT_SYSTEM_PROPERTIES += persist.pcc.audit_mode.max_log_files=10
+ PRODUCT_SYSTEM_PROPERTIES += persist.pcc.audit_mode.max_log_file_size_kb=10240
+ PRODUCT_SYSTEM_PROPERTIES += persist.pcc.audit_mode.batching.enabled=1
+ PRODUCT_SYSTEM_PROPERTIES += persist.pcc.audit_mode.batching.max_batch_size=100
+ PRODUCT_SYSTEM_PROPERTIES += persist.pcc.audit_mode.batching.flush_time_ms=10000
+ 
++PRODUCT_SYSTEM_PROPERTIES += persist.sys.allow_weakening_system_app_sepolicy=1
++
+ # When the flag RELEASE_ADBD_OPEN_VSOCK_PORT is enabled, open adbd on vsock port 8382 as default.
+ ifneq ($(RELEASE_ADBD_OPEN_VSOCK_PORT),)
+ PRODUCT_SYSTEM_PROPERTIES += service.adb.listen_addrs?=vsock:8382
+ endif
+ 
+ # Include kernel configs.
+ PRODUCT_PACKAGES += \
+     approved-ogki-builds.xml \
+     kernel-lifetimes.xml
+ 

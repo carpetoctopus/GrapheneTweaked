@@ -1,0 +1,36 @@
+diff -U10 --unified --recursive --new-file --ignore-space-change original/build/target/product/aosp_product.mk modified/build/target/product/aosp_product.mk
+--- original/build/target/product/aosp_product.mk	2026-07-07 10:27:55.651084486 +0200
++++ modified/build/target/product/aosp_product.mk	2026-07-07 10:28:41.674396927 +0200
+@@ -14,20 +14,23 @@
+ # limitations under the License.
+ #
+ 
+ # Includes all AOSP product packages
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_product.mk)
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/telephony_product.mk)
+ 
+ # Default AOSP sounds
+ $(call inherit-product-if-exists, frameworks/base/data/sounds/AllAudio.mk)
+ 
++# Boot animation
++$(call inherit-product-if-exists, frameworks/base/data/bootanimation/Bootanimation.mk)
++
+ # Additional settings used in all AOSP builds
+ PRODUCT_PRODUCT_PROPERTIES += \
+     ro.config.ringtone?=Ring_Synth_04.ogg \
+     ro.config.notification_sound?=pixiedust.ogg \
+     ro.com.android.dataroaming?=true \
+     ro.boot.vendor.overlay.theme=com.android.internal.systemui.navbar.gestural
+ 
+ # More AOSP packages
+ PRODUCT_PACKAGES += \
+     initial-package-stopped-states-aosp.xml \
+diff -U10 --unified --recursive --new-file --ignore-space-change original/frameworks/base/data/bootanimation/Bootanimation.mk modified/frameworks/base/data/bootanimation/Bootanimation.mk
+--- original/frameworks/base/data/bootanimation/Bootanimation.mk	1970-01-01 01:00:00.000000000 +0100
++++ modified/frameworks/base/data/bootanimation/Bootanimation.mk	2026-07-02 18:59:23.037070877 +0200
+@@ -0,0 +1,5 @@
++LOCAL_PATH := frameworks/base/data/bootanimation
++
++PRODUCT_COPY_FILES += \
++    $(LOCAL_PATH)/bootanimation.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation.zip \
++    $(LOCAL_PATH)/bootanimation-dark.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation-dark.zip

@@ -1,0 +1,31 @@
+diff -U10 --unified --recursive --new-file --ignore-space-change original/frameworks/base/core/res/res/values/config.xml modified/frameworks/base/core/res/res/values/config.xml
+--- original/frameworks/base/core/res/res/values/config.xml	2026-07-07 10:11:48.586468567 +0200
++++ modified/frameworks/base/core/res/res/values/config.xml	2026-07-07 10:12:58.717262769 +0200
+@@ -579,25 +579,25 @@
+          settings are omitted from the system UI.  In certain situations we may
+          still use the accelerometer to determine the orientation, such as when
+          docked if the dock is configured to enable the accelerometer. -->
+     <bool name="config_supportAutoRotation">true</bool>
+ 
+     <!-- If true, allows rotation resolver service to help resolve screen rotation. -->
+     <bool name="config_allowRotationResolver">true</bool>
+ 
+     <!-- If true, the screen can be rotated via the accelerometer in all 4
+          rotations as the default behavior. -->
+-    <bool name="config_allowAllRotations">false</bool>
++    <bool name="config_allowAllRotations">true</bool>
+ 
+     <!-- If false and config_allowAllRotations is false, the screen will rotate to the natural
+          orientation of the device when the auto-rotate policy is toggled. -->
+-    <bool name="config_useCurrentRotationOnRotationLockChange">false</bool>
++    <bool name="config_useCurrentRotationOnRotationLockChange">true</bool>
+ 
+     <!-- If true, the direction rotation is applied to get to an application's requested
+          orientation is reversed.  Normally, the model is that landscape is
+          clockwise from portrait; thus on a portrait device an app requesting
+          landscape will cause a clockwise rotation, and on a landscape device an
+          app requesting portrait will cause a counter-clockwise rotation.  Setting
+          true here reverses that logic. -->
+     <bool name="config_reverseDefaultRotation">false</bool>
+ 
+     <!-- Sets the minimum and maximum tilt tolerance for each possible rotation.

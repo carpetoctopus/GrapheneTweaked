@@ -13,10 +13,10 @@ See the README.md files inside the tweaks folders for the detailed list. In shor
 - Custom boot animation
 - More flexible SystemUpdater app
 - User toggleable exploit protection for system apps
+- Miracast wireless screen mirroring
 
 ## Features planned
 In no particular order:
-- Miracast support
 - VR desktop
 - Wireless ADB without wifi connection
 - Aeroplane mode control of NFC
@@ -74,5 +74,6 @@ If anyone has a spare GrapheneOS compatible device and wants to test a port of G
 
 # Credits
 - [GrapheneOS](https://grapheneos.org)
+- [LineageOS](https://lineageos.org)
 - [Xpadneo](https://atar-axis.github.io/xpadneo/)
 - Qwen3.6-35B-A3B
