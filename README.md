@@ -41,7 +41,7 @@ If the device is already running GrapheneTweaked, an updated version can be inst
 Follow the instructions at [GrapheneOS/sideloading](https://grapheneos.org/usage#updates-sideloading) using the full OTA zip file provided in this repo's releases.
 
 ### Using the SystemUpdater app
-On the device, go to Settings / System / System updates. check that the update server url is correct and tap the 'Check for updates' button.  
+On the device, go to Settings / System / System updates. Check that the update server url is correct and tap the 'Check for updates' button.  
 
 # Build from source
 Follow the instructions at [GrapheneOS/build](https://grapheneos.org/build) to setup and build a stock image. Set `OFFICIAL_BUILD=true` to include the SystemUpdater app in the image.
