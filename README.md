@@ -68,9 +68,8 @@ The files are stored in subdirectories, arranged in the following folder hierarc
 1. _feature-number_: numbered folder containing the patches pertaining to a specific feature. Patches are applied in order.
 
 # Porting to other devices
-There is nothing device-specific to the tweaks provided in this project.
-I could port the project to other devices, however since I only have access to a Pixel 10a, I would need someone to test the generated image on their device.
-If anyone has a spare GrapheneOS compatible device and wants to test a port of GrapheneTweaked to their device, tell me and I will make a new port for you to try.
+There is nothing inherently device-specific to the tweaks provided in this project, the patches can be easily ported to other GrapheneOS devices. However since I only have access to a Pixel 10a, I can only test the provided images specific to this device. The provided images specific to other devices are untested by me (but should work).
+If anyone wants me to port the patches to a new GrapheneOS compatible device, send me a message.
 
 # Credits
 - [GrapheneOS](https://grapheneos.org)
